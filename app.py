@@ -204,6 +204,21 @@ def predict_calories(model, user_inputs: dict[str, int | float | str]) -> float:
     return float(prediction[0])
 
 
+def predict_calories_for_durations(
+    model,
+    fixed_inputs: dict[str, int | float | str],
+    durations: list[int],
+) -> list[float]:
+    """고정한 사용자 정보에 여러 운동 시간을 적용해 한 번에 예측한다."""
+    rows = [
+        {**fixed_inputs, "Duration": duration}
+        for duration in durations
+    ]
+    features = pd.DataFrame(rows, columns=EXPECTED_FEATURES)
+    features["Gender"] = features["Gender"].astype("category")
+    return [float(value) for value in model.predict(features)]
+
+
 def display_prediction(
     model,
     metadata: dict,
@@ -235,11 +250,126 @@ def display_prediction(
     output_fn("예측값은 참고용이며 실제 측정값이나 의학적 운동 처방이 아닙니다.\n")
 
 
+def read_positive_finite_number(
+    prompt: str,
+    input_fn: Callable[[str], str],
+    output_fn: Callable[[str], None],
+) -> float:
+    """목표 칼로리로 사용할 유한한 양수를 받을 때까지 다시 질문한다."""
+    while True:
+        raw_value = input_fn(prompt).strip()
+        try:
+            value = float(raw_value)
+        except ValueError:
+            output_fn("숫자로 입력해 주세요.")
+            continue
+
+        if not math.isfinite(value):
+            output_fn("목표 칼로리는 유한한 숫자로 입력해 주세요.")
+            continue
+        if value <= 0:
+            output_fn("목표 칼로리는 0보다 큰 양수로 입력해 주세요.")
+            continue
+        return value
+
+
+def collect_duration_search_inputs(
+    metadata: dict,
+    input_fn: Callable[[str], str],
+    output_fn: Callable[[str], None],
+) -> tuple[dict[str, int | float | str], float]:
+    """목표 시간 탐색에 필요한 신체 정보와 평균 심박수, 목표 칼로리를 받는다."""
+    bounds = metadata["numeric_input_ranges"]
+    fixed_inputs: dict[str, int | float | str] = {
+        "Gender": read_gender(input_fn, output_fn, metadata["gender_categories"]),
+        "Age": read_number("나이(세): ", "Age", bounds["Age"], input_fn, output_fn, integer=True),
+        "Height": read_number("키(cm): ", "Height", bounds["Height"], input_fn, output_fn),
+        "Weight": read_number("몸무게(kg): ", "Weight", bounds["Weight"], input_fn, output_fn),
+        "Heart_Rate": read_number(
+            "가정한 운동 중 평균 심박수(bpm): ",
+            "Heart_Rate",
+            bounds["Heart_Rate"],
+            input_fn,
+            output_fn,
+        ),
+    }
+    target_calories = read_positive_finite_number(
+        "목표 칼로리 소모량(kcal): ",
+        input_fn,
+        output_fn,
+    )
+    return fixed_inputs, target_calories
+
+
+def display_duration_search(
+    model,
+    metadata: dict,
+    input_fn: Callable[[str], str] = input,
+    output_fn: Callable[[str], None] = print,
+) -> None:
+    """전체 허용 운동 시간을 탐색해 목표를 충족하는 최단 시간을 안내한다."""
+    fixed_inputs, target_calories = collect_duration_search_inputs(
+        metadata, input_fn, output_fn
+    )
+    duration_bounds = metadata["numeric_input_ranges"]["Duration"]
+    first_duration = math.ceil(float(duration_bounds["min"]))
+    last_duration = math.floor(float(duration_bounds["max"]))
+    if first_duration > last_duration:
+        output_fn("운동 시간 범위에 탐색 가능한 1분 간격 후보가 없습니다.")
+        return
+
+    durations = list(range(first_duration, last_duration + 1))
+    try:
+        predictions = predict_calories_for_durations(model, fixed_inputs, durations)
+    except (ValueError, TypeError, RuntimeError) as error:
+        output_fn(
+            f"예측 중 오류가 발생했습니다: {type(error).__name__}. 입력값과 모델을 확인해 주세요."
+        )
+        return
+
+    candidates = list(zip(durations, predictions))
+    selected = next(
+        (candidate for candidate in candidates if candidate[1] >= target_calories),
+        None,
+    )
+    if selected is None:
+        selected = max(candidates, key=lambda candidate: candidate[1])
+        output_fn("\n학습 데이터 범위 안에서는 목표 칼로리를 달성할 수 없습니다.")
+        output_fn(
+            f"가장 높은 예상 소모량: {selected[1]:.2f} kcal "
+            f"({selected[0]}분)"
+        )
+    else:
+        output_fn("\n목표를 달성하는 예상 최소 운동 시간:")
+
+    duration, predicted_calories = selected
+    gender_label = "남성" if fixed_inputs["Gender"] == "male" else "여성"
+    output_fn("\n[입력 및 탐색 결과]")
+    output_fn(f"성별: {gender_label}")
+    output_fn(f"나이: {fixed_inputs['Age']}세")
+    output_fn(f"키: {float(fixed_inputs['Height']):.2f}cm")
+    output_fn(f"몸무게: {float(fixed_inputs['Weight']):.2f}kg")
+    output_fn(f"가정한 평균 심박수: {float(fixed_inputs['Heart_Rate']):.2f}bpm")
+    output_fn(f"목표 칼로리 소모량: {target_calories:.2f} kcal")
+    output_fn(f"선택된 운동 시간: {duration}분")
+    output_fn(f"해당 시간의 예상 칼로리 소모량: {predicted_calories:.2f} kcal")
+    output_fn(
+        f"목표 대비 예측 칼로리 차이: {predicted_calories - target_calories:+.2f} kcal"
+    )
+    output_fn(f"분당 예상 칼로리 소모량: {predicted_calories / duration:.2f} kcal/min")
+    output_fn(f"탐색한 운동 시간 범위: {first_duration}~{last_duration}분 (1분 간격)")
+    output_fn("안내: 운동 중 평균 심박수가 일정하다고 가정한 예측입니다.")
+    output_fn(
+        "각 입력이 학습 범위 안이어도 실제 데이터에서 드문 변수 조합은 예측 신뢰성이 낮을 수 있습니다."
+    )
+    output_fn("결과는 참고용 시뮬레이션이며 실제 운동 처방이나 건강상 권고가 아닙니다.\n")
+
+
 def print_menu(output_fn: Callable[[str], None] = print) -> None:
     """메뉴를 한곳에서 출력해 향후 기능을 추가하기 쉽게 한다."""
     output_fn("\n===== CalorieFit-AI =====")
     output_fn("1. 예상 칼로리 소모량 계산")
-    output_fn("2. 목표 운동 시간 탐색 (개발 예정)")
+    output_fn("2. 목표 운동 시간 탐색")
     output_fn("3. 운동 조건별 효율 비교 (개발 예정)")
     output_fn("4. 프로그램 종료 (0도 종료 가능)")
 
@@ -259,7 +389,9 @@ def run_menu(
             return
         if choice == "1":
             display_prediction(model, metadata, input_fn, output_fn)
-        elif choice in {"2", "3"}:
+        elif choice == "2":
+            display_duration_search(model, metadata, input_fn, output_fn)
+        elif choice == "3":
             output_fn("선택한 기능은 아직 개발 중입니다.")
         else:
             output_fn("존재하지 않는 메뉴 번호입니다. 1, 2, 3, 4 또는 0을 입력해 주세요.")
