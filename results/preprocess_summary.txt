@@ -1,0 +1,19 @@
+CalorieFit-AI 데이터 전처리 결과
+==========================================
+처리 전: 15,000행 × 9열
+완전 중복 제거: 0행
+Calories 결측으로 제외: 0행
+처리 후: 15,000행 × 9열
+독립변수 수(User_ID 제외): 7
+학습 분할: 12,000행, 12,000명의 사용자
+테스트 분할: 3,000행, 3,000명의 사용자
+두 분할에 중복된 사용자 ID: 0
+분할 비율: GroupShuffleSplit(test_size=0.2), random_state=42
+Gender는 category로 표시했습니다.
+User_ID는 저장한 예측 변수 파일 및 모델 입력에서 제외했습니다.
+이상치는 행이나 값에서 제거하지 않았습니다.
+결측 특징값 대체와 스케일링/인코딩은 아직 적합하지 않았습니다.
+이후에는 make_preprocessor(X_train, ...)를 학습 데이터에만 fit하고, 동일 변환기를 테스트 데이터에 transform해야 합니다.
+Body_Temp 포함/제외 모두에 사용할 수 있도록 원시 특징 열을 보존했습니다.
+train_groups.csv는 학습 데이터의 사용자 단위 교차검증에 사용합니다.
+저장 파일: train_features.csv, test_features.csv, train_target.csv, test_target.csv, train_groups.csv

@@ -1,0 +1,50 @@
+# Python 가상환경
+.venv/
+venv/
+env/
+**/__pycache__/
+*.py[cod]
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# 운영체제 및 편집기 임시 파일
+.DS_Store
+*.swp
+*.swo
+*.tmp
+*.log
+*.bak
+
+# 다운로드 원본 압축 파일과 pickle 임시 모델
+*.zip
+*.pkl
+
+# 환경 변수, API 키, 인증서 및 인증 정보
+.env*
+.kaggle/
+.aws/
+.ssh/
+**/.config/gh/
+**/.config/gcloud/
+**/credentials*
+**/secrets*
+**/kaggle.json
+**/*api_key*
+**/*apikey*
+**/*access_token*
+**/*_token
+**/*_token.*
+**/service-account*.json
+**/service_account*.json
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.p8
+*.p12
+*.pfx
+*.token
+id_rsa*
+id_ed25519*

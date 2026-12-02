@@ -1,0 +1,8 @@
+feature,importance
+numeric__Duration,0.65249347
+numeric__Heart_Rate,0.30789872
+numeric__Age,0.02686203
+numeric__Weight,0.00449394
+categorical__Gender_female,0.00306005
+categorical__Gender_male,0.00296456
+numeric__Height,0.00222724

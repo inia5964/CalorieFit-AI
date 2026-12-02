@@ -1,0 +1,98 @@
+{
+  "model_type": "RandomForestRegressor",
+  "model_path": "models/calorie_model.joblib",
+  "target": "Calories",
+  "input_features": [
+    "Gender",
+    "Age",
+    "Height",
+    "Weight",
+    "Duration",
+    "Heart_Rate"
+  ],
+  "excluded_features": [
+    "User_ID",
+    "Body_Temp"
+  ],
+  "gender_categories": [
+    "female",
+    "male"
+  ],
+  "numeric_input_ranges": {
+    "Age": {
+      "min": 20.0,
+      "max": 79.0
+    },
+    "Height": {
+      "min": 123.0,
+      "max": 218.0
+    },
+    "Weight": {
+      "min": 36.0,
+      "max": 132.0
+    },
+    "Duration": {
+      "min": 1.0,
+      "max": 30.0
+    },
+    "Heart_Rate": {
+      "min": 67.0,
+      "max": 128.0
+    }
+  },
+  "training_rows": 12000,
+  "test_rows": 3000,
+  "random_state": 42,
+  "cross_validation": {
+    "strategy": "KFold",
+    "folds": 5,
+    "selection_metric": "R2",
+    "selected_model": "Tuned Random Forest",
+    "selected_metrics": {
+      "r2_mean": 0.9981715866116005,
+      "r2_std": 0.00020770266404505772,
+      "mae_mean": 1.595741857385317,
+      "mae_std": 0.04330421943324691,
+      "mse_mean": 7.0659034909749225,
+      "mse_std": 0.8113704992289784,
+      "rmse_mean": 2.653926866331418,
+      "rmse_std": 0.15025205202998956
+    },
+    "baseline_metrics": {
+      "r2_mean": 0.9978618245972752,
+      "r2_std": 0.00017117727706498579,
+      "mae_mean": 1.7908266666666666,
+      "mae_std": 0.09428330389892593,
+      "mse_mean": 8.263462316666665,
+      "mse_std": 0.6823755714594041,
+      "rmse_mean": 2.8726334193273706,
+      "rmse_std": 0.11958028072285051
+    },
+    "tuned_metrics": {
+      "r2_mean": 0.9981715866116005,
+      "r2_std": 0.00020770266404505772,
+      "mae_mean": 1.595741857385317,
+      "mae_std": 0.04330421943324691,
+      "mse_mean": 7.0659034909749225,
+      "mse_std": 0.8113704992289784,
+      "rmse_mean": 2.653926866331418,
+      "rmse_std": 0.15025205202998956
+    }
+  },
+  "best_tuned_parameters": {
+    "n_estimators": 200,
+    "min_samples_split": 2,
+    "min_samples_leaf": 1,
+    "max_features": 0.6,
+    "max_depth": 15
+  },
+  "test_metrics": {
+    "r2": 0.9986405221253348,
+    "mae": 1.444956797650308,
+    "mse": 5.486569220196722,
+    "rmse": 2.342342677790063
+  },
+  "test_r2_target": 0.8,
+  "test_r2_target_met": true,
+  "feature_importance_interpretation": "Impurity-based model importance; not a causal effect."
+}

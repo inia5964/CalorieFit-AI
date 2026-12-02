@@ -1,0 +1,77 @@
+CalorieFit-AI 최종 Random Forest 튜닝 및 평가
+======================================================
+기존 결과 확인:
+- 기본 Random Forest / 체온 제외 CV 지표가 model_comparison.csv와 허용 오차 1e-6 이내로 일치했습니다.
+- 기본 CV: R² 0.99786182 ± 0.00017118; MAE 1.790827; MSE 8.263462; RMSE 2.872633
+
+[탐색한 하이퍼파라미터]
+- n_estimators: [100, 150, 200, 250]
+- max_depth: [None, 10, 15, 20, 30]
+- min_samples_split: [2, 5, 10]
+- min_samples_leaf: [1, 2, 4]
+- max_features: [0.6, 0.8, 1.0, 'sqrt']
+- RandomizedSearchCV: 12개 조합, 5-fold, KFold, random_state=42
+
+[최적 하이퍼파라미터]
+- n_estimators: 200
+- min_samples_split: 2
+- min_samples_leaf: 1
+- max_features: 0.6
+- max_depth: 15
+
+[기본 모델과 튜닝 모델의 CV 비교: 평균 ± 표준편차]
+- 기본: R² 0.99786182 ± 0.00017118; MAE 1.790827 ± 0.094283; MSE 8.263462 ± 0.682376; RMSE 2.872633 ± 0.119580
+- 튜닝: R² 0.99817159 ± 0.00020770; MAE 1.595742 ± 0.043304; MSE 7.065903 ± 0.811370; RMSE 2.653927 ± 0.150252
+최종 선택: Tuned Random Forest. 교차검증 평균 R²가 더 높은 모델을 우선하고, 동률일 때 RMSE가 낮은 모델을 선택했습니다.
+- 선택 모델 CV: R² 0.99817159, MAE 1.595742, MSE 7.065903, RMSE 2.653927
+튜닝 모델의 CV R²가 기본 모델보다 낮으면 기본 모델을 유지했습니다.
+
+[최종 독립 테스트 평가]
+- 테스트 데이터: 3,000행
+- 모델 입력: Gender, Age, Height, Weight, Duration, Heart_Rate
+- 제외 변수: User_ID, Body_Temp
+- R²: 0.99864052
+- MAE: 1.444957
+- MSE: 5.486569
+- RMSE: 2.342343
+- 프로젝트 테스트 R² 목표 0.8 이상: 달성
+R²는 결정계수이며 분류 정확도가 아닙니다. 테스트 결과를 보고 재튜닝하지 않았습니다.
+
+[변수 중요도: 변환된 특징 이름 기준]
+중요도는 Random Forest의 분할 개선량에 기반하며 인과관계를 의미하지 않습니다.
+- numeric__Duration: 0.65249347
+- numeric__Heart_Rate: 0.30789872
+- numeric__Age: 0.02686203
+- numeric__Weight: 0.00449394
+- categorical__Gender_female: 0.00306005
+- categorical__Gender_male: 0.00296456
+- numeric__Height: 0.00222724
+
+[학습 데이터 입력 범위]
+- Age: 20 ~ 79
+- Height: 123 ~ 218
+- Weight: 36 ~ 132
+- Duration: 1 ~ 30
+- Heart_Rate: 67 ~ 128
+- Gender 허용 범주: female, male
+
+[모델 저장 및 재로딩 검증]
+- 저장 위치: models/calorie_model.joblib (28,839,164 bytes)
+- 저장 파일을 joblib.load()로 다시 불러왔습니다.
+- 테스트 첫 20개 입력의 저장 전·후 예측 비교(atol=rtol=1e-12): 통과
+
+[한계]
+이 평가는 동일 공개 데이터셋의 고정 테스트 분할 기준이며, 다른 모집단에서의 일반화 성능을 보장하지 않습니다.
+데이터에 운동 종류·강도, 측정 장비 및 표본 모집 방법 정보가 없습니다.
+변수 중요도는 모델 내부의 예측 기여도이며 변수와 칼로리 사이의 인과효과가 아닙니다.
+Gender 범주나 수치 입력이 학습 범위를 벗어날 때의 사용자 경고는 다음 응용 프로그램 단계에서 구현해야 합니다.
+
+[생성한 그래프 및 결과]
+- results/tuning_results.csv
+- results/feature_importance.csv
+- results/tuning_cv_comparison.png
+- results/test_actual_vs_predicted.png
+- results/test_residual_distribution.png
+- results/random_forest_feature_importance.png
+- models/model_metadata.json
+- models/calorie_model.joblib

@@ -1,0 +1,77 @@
+CalorieFit-AI 탐색적 데이터 분석 결과
+================================================
+사용 파일: calories.csv
+전체 데이터 크기: 15,000행 × 9열
+변수명: User_ID, Gender, Age, Height, Weight, Duration, Heart_Rate, Body_Temp, Calories
+
+[변수별 자료형]
+- User_ID: int64
+- Gender: str
+- Age: int64
+- Height: float64
+- Weight: float64
+- Duration: float64
+- Heart_Rate: float64
+- Body_Temp: float64
+- Calories: float64
+
+[변수별 결측치 개수]
+- User_ID: 0
+- Gender: 0
+- Age: 0
+- Height: 0
+- Weight: 0
+- Duration: 0
+- Heart_Rate: 0
+- Body_Temp: 0
+- Calories: 0
+전체 결측 셀 수: 0
+
+완전히 중복된 행 개수: 0
+
+[수치형 변수 요약 통계]
+- User_ID: 평균=1.49774e+07, 표준편차=2.87285e+06, 최솟값=1.00012e+07, 최댓값=1.99996e+07
+- Age: 평균=42.7898, 표준편차=16.9803, 최솟값=20, 최댓값=79
+- Height: 평균=174.465, 표준편차=14.2581, 최솟값=123, 최댓값=222
+- Weight: 평균=74.9669, 표준편차=15.0357, 최솟값=36, 최댓값=132
+- Duration: 평균=15.5306, 표준편차=8.3192, 최솟값=1, 최댓값=30
+- Heart_Rate: 평균=95.5185, 표준편차=9.58333, 최솟값=67, 최댓값=128
+- Body_Temp: 평균=40.0255, 표준편차=0.77923, 최솟값=37.1, 최댓값=41.5
+- Calories: 평균=89.5395, 표준편차=62.457, 최솟값=1, 최댓값=314
+
+[범주형 변수 구성]
+- Gender: 'female': 7,553, 'male': 7,447
+
+[IQR 기준 이상치 확인]
+기준: Q1 - 1.5×IQR 미만 또는 Q3 + 1.5×IQR 초과
+- Age: 0개 (하한=-14, 상한=98)
+- Height: 14개 (하한=132.5, 상한=216.5)
+- Weight: 6개 (하한=27, 상한=123)
+- Duration: 0개 (하한=-14.5, 상한=45.5)
+- Heart_Rate: 1개 (하한=65.5, 상한=125.5)
+- Body_Temp: 369개 (하한=38.1, 상한=42.1)
+- Calories: 4개 (하한=-119.5, 상한=292.5)
+이 단계에서는 이상치를 자동으로 제거하거나 값을 변경하지 않았습니다.
+User_ID는 식별자이므로 이상치 및 예측 변수 분석에서 제외했습니다.
+
+[수치형 변수와 Calories의 상관관계 (Pearson)]
+- User_ID: -0.001661 (식별자이므로 해석에 사용하지 않음)
+- Age: 0.154395
+- Height: 0.017537
+- Weight: 0.035481
+- Duration: 0.955421
+- Heart_Rate: 0.897882
+- Body_Temp: 0.824558
+- Calories: 1.000000
+가장 절대 상관계수가 큰 변수: Duration (0.955421)
+
+[데이터셋 한계]
+현재 CSV에는 운동 종류, 운동 날짜/시간, 운동 강도, 측정 장비 및 표본 모집 방법 정보가 없습니다.
+따라서 상관관계는 인과관계로 해석할 수 없으며 다른 모집단에 일반화하기 어렵습니다.
+
+[생성한 그래프]
+- results/calories_distribution.png
+- results/duration_vs_calories.png
+- results/heart_rate_vs_calories.png
+- results/correlation_heatmap.png
+- results/key_variables_boxplot.png
