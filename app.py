@@ -365,12 +365,177 @@ def display_duration_search(
     output_fn("결과는 참고용 시뮬레이션이며 실제 운동 처방이나 건강상 권고가 아닙니다.\n")
 
 
+def read_comparison_count(
+    input_fn: Callable[[str], str],
+    output_fn: Callable[[str], None],
+) -> int:
+    """2~5 범위의 정수 조건 개수를 받을 때까지 다시 질문한다."""
+    while True:
+        raw_value = input_fn("비교할 운동 조건 개수(2~5): ").strip()
+        try:
+            value = float(raw_value)
+        except ValueError:
+            output_fn("숫자로 입력해 주세요.")
+            continue
+
+        if not math.isfinite(value):
+            output_fn("유한한 숫자로 입력해 주세요.")
+            continue
+        if not value.is_integer():
+            output_fn("비교할 조건 개수는 정수로 입력해 주세요.")
+            continue
+        if not 2 <= value <= 5:
+            output_fn("비교할 조건 개수는 2~5 사이로 입력해 주세요.")
+            continue
+        return int(value)
+
+
+def collect_comparison_conditions(
+    metadata: dict,
+    input_fn: Callable[[str], str],
+    output_fn: Callable[[str], None],
+) -> tuple[dict[str, int | float | str], list[dict[str, int | float | str]]]:
+    """공통 신체 정보를 한 번 받고 각 운동 조건의 시간과 심박수를 모은다."""
+    bounds = metadata["numeric_input_ranges"]
+    body_inputs: dict[str, int | float | str] = {
+        "Gender": read_gender(input_fn, output_fn, metadata["gender_categories"]),
+        "Age": read_number("나이(세): ", "Age", bounds["Age"], input_fn, output_fn, integer=True),
+        "Height": read_number("키(cm): ", "Height", bounds["Height"], input_fn, output_fn),
+        "Weight": read_number("몸무게(kg): ", "Weight", bounds["Weight"], input_fn, output_fn),
+    }
+    count = read_comparison_count(input_fn, output_fn)
+    conditions: list[dict[str, int | float | str]] = []
+
+    for index in range(count):
+        name = chr(ord("A") + index)
+        output_fn(f"\n[{name} 조건 입력]")
+        conditions.append(
+            {
+                "Name": name,
+                "Duration": read_number(
+                    f"{name} 조건 운동 시간(분): ",
+                    "Duration",
+                    bounds["Duration"],
+                    input_fn,
+                    output_fn,
+                ),
+                "Heart_Rate": read_number(
+                    f"{name} 조건 평균 심박수(bpm): ",
+                    "Heart_Rate",
+                    bounds["Heart_Rate"],
+                    input_fn,
+                    output_fn,
+                ),
+            }
+        )
+    return body_inputs, conditions
+
+
+def round_for_display(value: float) -> float:
+    """화면에 표시하는 둘째 자리 값과 동률 판정 값을 일치시킨다."""
+    return float(f"{value:.2f}")
+
+
+def display_extreme_conditions(
+    label: str,
+    values: dict[str, float],
+    output_fn: Callable[[str], None],
+) -> None:
+    """표시 자릿수 기준으로 최댓값·최솟값 조건과 차이를 안내한다."""
+    maximum = max(values.values())
+    minimum = min(values.values())
+    maximum_names = [name for name, value in values.items() if value == maximum]
+    minimum_names = [name for name, value in values.items() if value == minimum]
+    output_fn(f"{label} 최고: {', '.join(maximum_names)} ({maximum:.2f})")
+    output_fn(f"{label} 최저: {', '.join(minimum_names)} ({minimum:.2f})")
+    output_fn(f"{label} 최대-최소 차이: {maximum - minimum:.2f}")
+
+
+def display_efficiency_comparison(
+    model,
+    metadata: dict,
+    input_fn: Callable[[str], str] = input,
+    output_fn: Callable[[str], None] = print,
+) -> None:
+    """2~5개 운동 조건의 예측 칼로리와 분당 효율을 표로 비교한다."""
+    body_inputs, conditions = collect_comparison_conditions(
+        metadata, input_fn, output_fn
+    )
+    results: list[dict[str, str | float]] = []
+
+    try:
+        for condition in conditions:
+            model_inputs = {
+                **body_inputs,
+                "Duration": condition["Duration"],
+                "Heart_Rate": condition["Heart_Rate"],
+            }
+            calories = predict_calories(model, model_inputs)
+            if not math.isfinite(calories):
+                raise ValueError("모델이 유한하지 않은 칼로리 값을 반환했습니다.")
+            duration = float(condition["Duration"])
+            results.append(
+                {
+                    "Name": str(condition["Name"]),
+                    "Duration": duration,
+                    "Heart_Rate": float(condition["Heart_Rate"]),
+                    "Calories": calories,
+                    "Per_Minute": calories / duration,
+                }
+            )
+    except (ValueError, TypeError, RuntimeError) as error:
+        output_fn(
+            f"비교 결과를 계산하지 못했습니다: {type(error).__name__}. 입력값과 모델을 확인해 주세요."
+        )
+        return
+
+    output_fn("\n[공통 신체 정보]")
+    output_fn(f"성별: {'남성' if body_inputs['Gender'] == 'male' else '여성'}")
+    output_fn(f"나이: {body_inputs['Age']}세")
+    output_fn(f"키: {float(body_inputs['Height']):.2f}cm")
+    output_fn(f"몸무게: {float(body_inputs['Weight']):.2f}kg")
+    output_fn("\n[운동 조건별 예측 비교]")
+    output_fn("조건 | 운동 시간 | 평균 심박수 | 예상 칼로리 | 분당 칼로리")
+    output_fn("-" * 67)
+    for result in results:
+        output_fn(
+            f"{result['Name']} | {result['Duration']:.2f}분 | "
+            f"{result['Heart_Rate']:.2f}bpm | "
+            f"{result['Calories']:.2f} kcal | "
+            f"{result['Per_Minute']:.2f} kcal/min"
+        )
+
+    calories_by_condition = {
+        str(result["Name"]): round_for_display(float(result["Calories"]))
+        for result in results
+    }
+    per_minute_by_condition = {
+        str(result["Name"]): round_for_display(float(result["Per_Minute"]))
+        for result in results
+    }
+    output_fn("\n[조건별 최대·최소 비교]")
+    output_fn("순위와 동률은 표에 표시된 소수점 둘째 자리 값 기준입니다.")
+    display_extreme_conditions("총 예상 칼로리(kcal)", calories_by_condition, output_fn)
+    display_extreme_conditions(
+        "분당 예상 칼로리(kcal/min)",
+        per_minute_by_condition,
+        output_fn,
+    )
+    output_fn(
+        "안내: 분당 칼로리가 높다고 해서 반드시 더 건강하거나 안전한 운동이라는 뜻은 아닙니다."
+    )
+    output_fn(
+        "각 입력이 학습 범위 안이어도 실제 데이터에서 드문 변수 조합은 예측 신뢰성이 낮을 수 있습니다."
+    )
+    output_fn("예측값은 참고용이며 의학적 운동 처방이나 건강상 권고가 아닙니다.\n")
+
+
 def print_menu(output_fn: Callable[[str], None] = print) -> None:
     """메뉴를 한곳에서 출력해 향후 기능을 추가하기 쉽게 한다."""
     output_fn("\n===== CalorieFit-AI =====")
     output_fn("1. 예상 칼로리 소모량 계산")
     output_fn("2. 목표 운동 시간 탐색")
-    output_fn("3. 운동 조건별 효율 비교 (개발 예정)")
+    output_fn("3. 운동 조건별 효율 비교")
     output_fn("4. 프로그램 종료 (0도 종료 가능)")
 
 
@@ -392,7 +557,7 @@ def run_menu(
         elif choice == "2":
             display_duration_search(model, metadata, input_fn, output_fn)
         elif choice == "3":
-            output_fn("선택한 기능은 아직 개발 중입니다.")
+            display_efficiency_comparison(model, metadata, input_fn, output_fn)
         else:
             output_fn("존재하지 않는 메뉴 번호입니다. 1, 2, 3, 4 또는 0을 입력해 주세요.")
 
